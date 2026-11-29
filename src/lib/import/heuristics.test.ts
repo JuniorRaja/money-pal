@@ -156,6 +156,8 @@ describe("keyword token boundaries", () => {
   it("does not read RENT inside CURRENT BILL", () => {
     const r = run("UPI-CURRENT BILL-CESC@YBL-HDFC0001234-411111111111");
     assert.equal(r.suggested_category_name, null);
+    assert.equal(r.matched_on, null);
+    assert.equal(r.confidence, 0.4);
   });
 
   it("still matches RENT as a whole token in the note", () => {
@@ -169,7 +171,19 @@ describe("keyword token boundaries", () => {
 
   it("honours a keyword written with a trailing space", () => {
     assert.equal(run("ACH D- EMI 123456").suggested_category_name, "EMI");
-    assert.notEqual(run("POS SEMICONDUCTOR").suggested_category_name, "EMI");
+    assert.equal(run("POS SEMICONDUCTOR").suggested_category_name, null);
+  });
+
+  it("keeps a keyword whose own edge is punctuation working", () => {
+    // "PARK+" already ends on a boundary, so the character after the "+" is not
+    // checked again. "/OLA/" is the same on both sides.
+    assert.equal(run("POS 1234 PARK+HYD AIRPORT").suggested_category_name, "Transport");
+    assert.equal(run("UPI-DRIVER-/OLA/RIDE-HDFC0001234").suggested_category_name, "Transport");
+  });
+
+  it("matches a trimmed OLA as a whole token but not inside a word", () => {
+    assert.equal(run("POS 4321 OLA").suggested_category_name, "Transport");
+    assert.equal(run("POS 4321 TOLAPUR STORES").suggested_category_name, null);
   });
 
   it("still matches an income keyword", () => {
