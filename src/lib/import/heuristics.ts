@@ -99,6 +99,27 @@ function titleCase(value: string): string {
     .join(" ");
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+
+/**
+ * True when `keyword` occurs in `haystack` with no letter or digit directly
+ * before or after it. String edges count as boundaries. Keywords may carry
+ * leading/trailing spaces as a legacy boundary hint; they are trimmed here.
+ */
+function hasKeyword(haystack: string, keyword: string): boolean {
+  const needle = keyword.trim();
+  if (!needle) return false;
+  let from = 0;
+  for (;;) {
+    const at = haystack.indexOf(needle, from);
+    if (at === -1) return false;
+    const before = at > 0 ? haystack[at - 1] : "";
+    const after = haystack[at + needle.length] ?? "";
+    if (!WORD_CHAR.test(before) && !WORD_CHAR.test(after)) return true;
+    from = at + 1;
+  }
+}
+
 function matchRule(
   haystack: string,
   type: "income" | "expense",
@@ -106,7 +127,7 @@ function matchRule(
   for (const rule of KEYWORD_RULES) {
     if (rule.type && rule.type !== type) continue;
     for (const keyword of rule.keywords) {
-      if (haystack.includes(keyword)) {
+      if (hasKeyword(haystack, keyword)) {
         return { category: rule.category, confidence: rule.confidence };
       }
     }
