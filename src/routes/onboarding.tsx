@@ -15,7 +15,7 @@ import { bulkCommitImportRows } from "@/data/mutations";
 import { getCategories, getImportJobRows, getImportRules, getSettings } from "@/data/repository";
 import type { Account, AccountKind, ImportJobRow } from "@/data/schema";
 import { useSession } from "@/components/session";
-import { matchFieldForGroup } from "@/lib/import/group";
+import { buildCommitPlan } from "@/lib/import/commit-plan";
 import { buildTeachGroups } from "@/lib/import/teach";
 import {
   ONBOARDING_STORAGE_KEY,
@@ -177,31 +177,11 @@ function OnboardingPage() {
           return assignment ? [[group.id, assignment] as const] : [];
         }),
       );
-      const categoryForGroup = new Map<string, string>();
-      for (const group of groups) {
-        const assignment = picked.get(group.id);
-        const suggested = group.suggestedCategoryName
-          ? categories.find((category) => category.name === group.suggestedCategoryName)?.id
-          : undefined;
-        const categoryId =
-          assignment?.categoryId ?? (group.band === "settled" ? suggested : undefined);
-        if (categoryId) categoryForGroup.set(group.id, categoryId);
-      }
-      const rows = groups.flatMap((group) => {
-        const categoryId = categoryForGroup.get(group.id) ?? null;
-        return group.rowIds.map((row_id) => ({ row_id, suggested_category_id: categoryId }));
-      });
-      const rules = groups.flatMap((group) => {
-        const category_id = categoryForGroup.get(group.id);
-        if (!category_id || !group.key.trim()) return [];
-        return [
-          {
-            pattern: group.key,
-            category_id,
-            account_id: progress.accountId,
-            match_field: matchFieldForGroup(group),
-          },
-        ];
+      const { rows, rules } = buildCommitPlan({
+        groups,
+        categories,
+        assignments: picked,
+        accountId: progress.accountId,
       });
       if (rows.length) await bulkCommitImportRows({ rows, rules });
       saveProgress({ step: "done", committed: true });
