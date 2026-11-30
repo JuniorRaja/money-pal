@@ -31,7 +31,7 @@ import type {
   ImportRule,
   ImportSource,
 } from "@/data/schema";
-import { matchFieldForGroup } from "@/lib/import/group";
+import { buildCommitPlan } from "@/lib/import/commit-plan";
 import { buildTeachGroups } from "@/lib/import/teach";
 import { useSession } from "@/components/session";
 import { cn } from "@/lib/utils";
@@ -130,31 +130,11 @@ export function ImportFlowDialog({
       const groups = reviewState.groups.length
         ? reviewState.groups
         : buildTeachGroups(queue, boot.categories);
-      const categoryForGroup = new Map<string, string>();
-      for (const group of groups) {
-        const assignment = reviewState.assignments.get(group.id);
-        const suggested = group.suggestedCategoryName
-          ? boot.categories.find((c) => c.name === group.suggestedCategoryName)?.id
-          : undefined;
-        const categoryId =
-          assignment?.categoryId ?? (group.band === "settled" ? suggested : undefined);
-        if (categoryId) categoryForGroup.set(group.id, categoryId);
-      }
-      const rows = groups.flatMap((group) => {
-        const categoryId = categoryForGroup.get(group.id) ?? null;
-        return group.rowIds.map((row_id) => ({ row_id, suggested_category_id: categoryId }));
-      });
-      const rules = groups.flatMap((group) => {
-        const category_id = categoryForGroup.get(group.id);
-        if (!category_id || !group.key.trim()) return [];
-        return [
-          {
-            pattern: group.key,
-            category_id,
-            account_id: null,
-            match_field: matchFieldForGroup(group),
-          },
-        ];
+      const { rows, rules } = buildCommitPlan({
+        groups,
+        categories: boot.categories,
+        assignments: reviewState.assignments,
+        accountId: null,
       });
       if (rows.length) await bulkCommitImportRows({ rows, rules });
       toast.success(rows.length ? "Statement imported." : "Nothing left to import.");
