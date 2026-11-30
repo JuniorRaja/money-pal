@@ -155,6 +155,7 @@ Category is the primary transaction identifier, not merchant/payee. Transaction 
 ## Import rules support multiple match fields
 
 Rules can specify what field to match against via `match_field`:
+
 - `note` — matches against extracted/user note (highest priority)
 - `narration` — matches against full narration (default, backward compatible)
 - `payee` — matches against extracted payee name
@@ -196,6 +197,14 @@ an earlier day, so re-running it twice in one day cannot flatten the day change 
 
 There is no price history table. Only yesterday is kept, which is all a day change needs; the
 Portfolio-trend sparkline is still mock data and is what would justify real history.
+
+## Import — keywords match on token boundaries
+
+A keyword rule only matches when the characters immediately before and after the hit are not
+letters or digits (string edges count). "RENT" no longer matches inside "PARENTS" or "CURRENT
+BILL". A weak match leaves the category blank rather than guessing: blank costs the user a tap,
+while a confidently wrong category is silent and sticky. Some substring hits stop on purpose
+(`COIN` in `COINDCX`); add the missing keyword instead of loosening the match.
 
 ## Import — AI categorization is optional and progressive
 

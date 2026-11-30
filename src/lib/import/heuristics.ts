@@ -99,6 +99,36 @@ function titleCase(value: string): string {
     .join(" ");
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+
+/**
+ * True when `keyword` occurs in `haystack` with no letter or digit directly
+ * before or after it. String edges count as boundaries.
+ *
+ * Leading/trailing spaces in a keyword (`"EMI "`) were the old way of asking for
+ * a boundary; they are now redundant, so they are trimmed. A keyword whose own
+ * first or last character is punctuation (`"PARK+"`, `"/OLA/"`) already carries
+ * its boundary on that side, so that side is not checked again — demanding a
+ * further non-word character past the `+` would mean it never matched.
+ */
+function hasKeyword(haystack: string, keyword: string): boolean {
+  const needle = keyword.trim();
+  if (!needle) return false;
+  const checkBefore = WORD_CHAR.test(needle[0]);
+  const checkAfter = WORD_CHAR.test(needle[needle.length - 1]);
+  let from = 0;
+  for (;;) {
+    const at = haystack.indexOf(needle, from);
+    if (at === -1) return false;
+    const before = at > 0 ? haystack[at - 1] : "";
+    const after = haystack[at + needle.length] ?? "";
+    const okBefore = !checkBefore || !WORD_CHAR.test(before);
+    const okAfter = !checkAfter || !WORD_CHAR.test(after);
+    if (okBefore && okAfter) return true;
+    from = at + 1;
+  }
+}
+
 function matchRule(
   haystack: string,
   type: "income" | "expense",
@@ -106,7 +136,7 @@ function matchRule(
   for (const rule of KEYWORD_RULES) {
     if (rule.type && rule.type !== type) continue;
     for (const keyword of rule.keywords) {
-      if (haystack.includes(keyword)) {
+      if (hasKeyword(haystack, keyword)) {
         return { category: rule.category, confidence: rule.confidence };
       }
     }

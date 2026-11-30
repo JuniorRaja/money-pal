@@ -141,3 +141,55 @@ describe("payment note extraction", () => {
     assert.equal(invoiceExpense.suggested_category_name, null);
   });
 });
+
+describe("keyword token boundaries", () => {
+  const run = (narration: string, type: "income" | "expense" = "expense") =>
+    applyHeuristics({ narration, type });
+
+  it("does not read RENT inside PARENTS", () => {
+    const r = run("UPI-PARENTS-PARENTS@OKSBI-HDFC0001234-411111111111");
+    assert.equal(r.suggested_category_name, null);
+    assert.equal(r.matched_on, null);
+    assert.equal(r.confidence, 0.4);
+  });
+
+  it("does not read RENT inside CURRENT BILL", () => {
+    const r = run("UPI-CURRENT BILL-CESC@YBL-HDFC0001234-411111111111");
+    assert.equal(r.suggested_category_name, null);
+    assert.equal(r.matched_on, null);
+    assert.equal(r.confidence, 0.4);
+  });
+
+  it("still matches RENT as a whole token in the note", () => {
+    const r = run("UPI-RAJU-RAJU@OKSBI-HDFC0001234-411111111111-RENT");
+    assert.equal(r.suggested_category_name, "Rent");
+  });
+
+  it("still matches HOUSE RENT in an NEFT narration", () => {
+    assert.equal(run("NEFT DR-HDFC0001234-LANDLORD-HOUSE RENT").suggested_category_name, "Rent");
+  });
+
+  it("honours a keyword written with a trailing space", () => {
+    assert.equal(run("ACH D- EMI 123456").suggested_category_name, "EMI");
+    assert.equal(run("POS SEMICONDUCTOR").suggested_category_name, null);
+  });
+
+  it("keeps a keyword whose own edge is punctuation working", () => {
+    // "PARK+" already ends on a boundary, so the character after the "+" is not
+    // checked again. "/OLA/" is the same on both sides.
+    assert.equal(run("POS 1234 PARK+HYD AIRPORT").suggested_category_name, "Transport");
+    assert.equal(run("UPI-DRIVER-/OLA/RIDE-HDFC0001234").suggested_category_name, "Transport");
+  });
+
+  it("matches a trimmed OLA as a whole token but not inside a word", () => {
+    assert.equal(run("POS 4321 OLA").suggested_category_name, "Transport");
+    assert.equal(run("POS 4321 TOLAPUR STORES").suggested_category_name, null);
+  });
+
+  it("still matches an income keyword", () => {
+    assert.equal(
+      run("NEFT CR-SBIN0000123-ACME INDIA PVT LTD-SALARY AUG", "income").suggested_category_name,
+      "Salary",
+    );
+  });
+});
